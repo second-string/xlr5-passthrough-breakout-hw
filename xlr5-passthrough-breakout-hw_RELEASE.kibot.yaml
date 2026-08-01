@@ -1,0 +1,733 @@
+kibot:
+  version: 1
+
+global:
+  out_dir: 'release'
+
+preflight:
+  # Check Zone Fills
+  # Zones are filled before doing any operation involving PCB layers.
+  # The original PCB remains unchanged. If you need to abort when the zone fill
+  # creates significant changes to a layer use the CheckZoneFill internal template .
+  # [boolean=false] Enable this preflight.
+  check_zone_fills: true
+
+  # Draw Fancy Stackup
+  # Draw the PCB stackup. Needs KiCad 7 or newer.
+  # To specify the position and size of the drawing you can use two methods.
+  # You can specify it using the *pos_x*, *pos_y*, *width* and *layer* options.
+  # But you can also create a group called *kibot_fancy_stackup*. If you don't know how to
+  # create a group consult :ref:`create_group`. After running this preflight the rectangle
+  # will contain the stackup.
+  # Note that the height is not determined by the group height, but by the number
+  # of layers and spacing between layers. .
+  # [boolean|dict=false] Use a boolean for simple cases or fine-tune its behavior.
+  draw_fancy_stackup: true
+
+  # DRC
+  # Runs the DRC (Distance Rules Check) to ensure we have a valid PCB.
+  # You need a valid *fp-lib-table* installed. If not KiBot will try to temporarily install the template.
+  # This is a replacement for the *run_drc* preflight that needs KiCad 8 or newer.
+  # GUI exclusions and schematic parity are supported .
+  # [boolean|dict=false] Use a boolean for simple cases or fine-tune its behavior.
+  drc:
+    enabled: true
+    format: 'CSV'
+    dir: 'erc_drc'
+    filters:
+      - filter: "Ignore courtyard error"
+        error: courtyards_overlap
+        regex: Footprint J7
+      - filter: "Ignore courtyard error"
+        error: courtyards_overlap
+        regex: Footprint SW1
+      - filter: "Ignore courtyard error"
+        error: courtyards_overlap
+        regex: Footprint SW2
+      - filter: "Ignore courtyard error"
+        error: courtyards_overlap
+        regex: Footprint J11
+      - filter: "Ignore courtyard error"
+        error: courtyards_overlap
+        regex: Footprint J15
+      - filter: "Ignore courtyard error"
+        error: courtyards_overlap
+        regex: Footprint JP7
+      - filter: "Ignore courtyard error"
+        error: courtyards_overlap
+        regex: Footprint R34
+      - filter: "Ignore courtyard error"
+        error: courtyards_overlap
+        regex: Footprint J12
+      - filter: "Ignore courtyard error"
+        error: courtyards_overlap
+        regex: Footprint SW3
+
+  # ERC
+  # Runs the ERC (Electrical Rules Check). To ensure the schematic is electrically correct.
+  # You need a valid *sym-lib-table* installed. If not KiBot will try to temporarily install the template.
+  # This is a replacement for the *run_erc* preflight that needs KiCad 8 or newer .
+  # [boolean|dict=false] Use a boolean for simple cases or fine-tune its behavior.
+  erc:
+    enabled: true
+    format: 'CSV'
+    dir: 'erc_drc'
+
+  # Fill Zones
+  # Fill all zones again and save the PCB .
+  # [boolean=false] Enable this preflight.
+  fill_zones: true
+
+  # Set Text Variables
+  # Defines KiCad 6+ variables.
+  # They are expanded using `${VARIABLE}`, and stored in the project file.
+  # This preflight replaces `pcb_replace` and `sch_replace` when using KiCad 6 or newer.
+  # The KiCad project file is modified.
+  # Warning:     don't use `-s all` or this preflight will be skipped .
+  # [dict|list(dict)=[]] One or more variable definition.
+  set_text_variables:
+    # - name: 'git_hash'
+    #   command: 'git log -1 --format="%h" "$KIBOT_PCB_NAME"'
+    #   before: 'Git hash: <'
+    #   after: '>'
+
+  # Update PCB Characteristics
+  # Update the information in the Board Characteristics.
+  # Starting with KiCad 7 you can paste a block containing board information using
+  # Place* -> *Add Board Characteristics*. But this information is static, so if
+  # you modify anything related to it the block will be obsolete.
+  # This preflight tries to refresh the information .
+  # [boolean=false] Enable this preflight.
+  update_pcb_characteristics: true
+
+  # Update QR
+  # Update the QR codes.
+  # Complements the `qr_lib` output.
+  # The KiCad 6 files and the KiCad 5 PCB needs manual update, generating a new library isn't enough .
+  # [boolean=false] Enable this preflight.
+  update_qr: true
+
+
+outputs:
+  # Blender Export:
+  # Also renders the PCB with high-quality.
+  # Needs KiCad 6 or newer.
+  # This output is complex to setup and needs very big dependencies.
+  # Please be patient when using it.
+  # You need Blender with the pcb2blender plug-in installed.
+  # Visit: [pcb2blender](https://github.com/30350n/pcb2blender).
+  # You can just generate the exported PCB if no output is specified.
+  # You can also export the PCB and render it at the same time
+  # - name: 'blender_render'
+  #   comment: 'Export a PCB render using Blender.'
+  #   type: 'blender_export'
+  #   dir: 'renders/blender'
+  #   options:
+  #     # [dict|list(dict)] Outputs to generate in the same run
+  #     outputs:
+  #         # [string='%f-%i%I%v.%x'] Name for the generated file (%i='3D_blender_$VIEW' %x=VARIABLE).
+  #         # The extension is selected from the type. Affected by global options
+  #         output: '%f-%i%I%v.%x'
+  #         # [string='render'] [fbx,obj,x3d,gltf,stl,ply,blender,render] The format for the output.
+  #         # The `render` type will generate a PNG image of the render result.
+  #         # `fbx` is Kaydara's Filmbox, 'obj' is the Wavefront, 'x3d' is the new ISO/IEC standard
+  #         # that replaced VRML, `gltf` is the standardized GL format, `stl` is the 3D printing
+  #         # format, 'ply' is Polygon File Format (Stanford).
+  #         # Note that some formats includes the light and camera and others are just the 3D model
+  #         # (i.e. STL and PLY)
+  #         type: 'render'
+
+  # Various 3D models exports using KiCad (BREP/GLB/STL/STEP/XAO):
+  # Supported formats include:
+  # - STEP: ISO 10303-21 Clear Text Encoding of the Exchange Structure
+  # - GLB: Binary version of the glTF, Graphics Library Transmission Format or GL Transmission Format and formerly
+  #   known as WebGL Transmissions Format or WebGL TF.
+  # - STL: 3D printer format, from stereolithography CAD software created by 3D Systems.
+  # - XAO: XAO (SALOME/Gmsh) format, used for FEM and simulations.
+  # - BRep: Part of Open CASCADE Technology (OCCT)
+  # STEP is the most common 3D format for exchange purposes
+  - name: 'render_step'
+    comment: 'Exports the PCB as a 3D STEP model.'
+    type: 'export_3d'
+    dir: 'renders/step'
+    options:
+      # [string='step'] [step,glb,stl,xao,brep] 3D format used.
+      # - STEP: ISO 10303-21 Clear Text Encoding of the Exchange Structure
+      # - GLB: Binary version of the glTF, Graphics Library Transmission Format or GL Transmission Format and formerly
+      # known as WebGL Transmissions Format or WebGL TF.
+      # - STL: 3D printer format, from stereolithography CAD software created by 3D Systems.
+      # - XAO: XAO (SALOME/Gmsh) format, used for FEM and simulations.
+      # - BRep: Part of Open CASCADE Technology (OCCT)
+      format: 'step'
+      # [string='%f-%i%I%v.%x'] Name for the generated 3D file (%i='3D' %x='step/glb/stl/xao/brep'). Affected by global options
+      output: '%f-%i%I%v.%x'
+
+  # BoM (Bill of Materials):
+  # This output can generate XYRS files (pick and place files).
+  # You can import the options used in the KiCad internal BoM, consult :ref:`bom_kicad_options`.
+  # Is compatible with KiBoM, but doesn't need to update the XML netlist because the components
+  # are loaded from the schematic.
+  # Important differences with KiBoM output:
+  # - All options are in the main `options` section, not in `conf` subsection.
+  # - The `Component` column is named `Row` and works just like any other column.
+  - name: 'bom_csv'
+    comment: 'Generate BoM in Comma Separated Value format'
+    type: 'bom'
+    dir: 'assembly/bom'
+    options:
+      # [boolean=false] Show the stats about how many of the components are SMD/THT. You must provide the PCB
+      count_smd_tht: true
+      # [list(string)] {no_case} list of fields used for sorting individual components into groups.
+      # components which match (comparing *all* fields) will be grouped together.
+      # field names are case-insensitive.
+      # for empty fields the behavior is defined by the `group_fields_fallbacks`, `merge_blank_fields` and
+      # `merge_both_blank` options.
+      # note that for resistors, capacitors and inductors the _value_ field is parsed and qualifiers, like
+      # tolerance, are discarded. please use a separated field and disable `merge_blank_fields` if this
+      # information is important. you can also disable `parse_value`.
+      # when using `_kicad_bom_fields` in the `columns` you should use `[]` for this value, so the fields
+      # selected in kicad are used.
+      # if empty: ['part', 'part lib', 'value', 'footprint', 'footprint lib',
+      #            'voltage', 'tolerance', 'current', 'power'] is used
+      group_fields: &bom_group_fields
+      - part
+      - part lib
+      - value
+      - footprint
+      - footprint lib
+      - voltage
+      - tolerance
+      - current
+      - power
+      - mpn
+  - name: 'bom_xlsx'
+    comment: 'Generate BoM in Excel format with DNF components on second sheet'
+    type: 'bom'
+    dir: 'assembly/bom'
+    options:
+      count_smd_tht: true
+      group_fields: *bom_group_fields
+      xlsx:
+        # [boolean=true] Use colors to show the field type
+        col_colors: false
+        # [boolean=true] Use a color for empty cells. Applies only when `col_colors` is `true`
+        highlight_empty: false
+        # [string|boolean=''] PNG/SVG file to use as logo, use false to remove.
+        # Note that when using an SVG this is first converted to a PNG using `logo_width`
+        logo: false
+        # [number=60] [20,999] Maximum column width (characters)
+        max_col_width: 100
+        # [string='modern-blue'] Head style: modern-blue, modern-green, modern-red and classic
+        style: 'classic'
+        # [string='KiBot Bill of Materials'] BoM title
+        title: 'Bill of Materials'
+  - name: 'bom_xlsx_incl_dnf'
+    comment: 'Generate BoM in Excel format with all DNF components as well'
+    type: 'bom'
+    dir: 'assembly/bom'
+    options:
+      ignore_dnf: false
+      count_smd_tht: true
+      group_fields: *bom_group_fields
+      xlsx:
+        col_colors: false
+        highlight_empty: false
+        logo: false
+        max_col_width: 100
+        style: 'classic'
+        title: 'Bill of Materials'
+
+  # Diff:
+  # Recursive git submodules aren't supported (submodules inside submodules)
+  - name: 'diff_schematic'
+    comment: 'Generates a PDF with the differences schematic versions.'
+    type: 'diff'
+    dir: 'diffs/pdf'
+    options:
+      # [string|list(string)] The file you want to compare. Leave it blank for the current PCB/SCH.
+      # A list is accepted only for the `multivar` type. Consult the `old` option for more information
+      new: 'HEAD'
+      # [string='current'] [git,file,output,multivar,current] How to interpret the `new` name. Use `git` for a git hash, branch, etc.
+      # Use `current` for the currently loaded PCB/Schematic.
+      # Use `file` for a file name. Use `output` to specify the name of a `pcb_variant`/`sch_variant` output.
+      # Use `multivar` to compare a set of variants, in this mode `new` is the list of outputs for the variants.
+      # This is an extension of the `output` mode.
+      # If `old` is also `multivar` then it becomes the reference, otherwise we compare using pairs of variants
+      new_type: 'git'
+      # [string='HEAD'] Reference file. When using git use `HEAD` to refer to the last commit.
+      # Use `HEAD~` to refer the previous to the last commit.
+      # As `HEAD` is for the whole repo you can use `KIBOT_LAST-n` to make
+      # reference to the changes in the PCB/SCH. The `n` value is how many
+      # changes in the history you want to go back. A 0 is the same as `HEAD`,
+      # a 1 means the last time the PCB/SCH was changed, etc.
+      # Use `KIBOT_TAG-n` to search for the last tag skipping `n` tags.
+      # Important: when using the `checkout` GitHub action you just get the
+      # last commit. To clone the full repo use `fetch-depth: '0'`
+      old: 'HEAD~'
+      # [string='git'] [git,file,output,multivar] How to interpret the `old` name. Use `git` for a git hash, branch, etc.
+      # Use `file` for a file name. Use `output` to specify the name of a `pcb_variant`/`sch_variant` output.
+      # Use `multivar` to specify a reference file when `new_type` is also `multivar`
+      old_type: 'git'
+      # [string='%f-%i%I%v.%x'] Filename for the output (%i=diff_pcb/diff_sch, %x=pdf). Affected by global options
+      output: '%f-%i%I%v.%x'
+      # [boolean=true] Compare the PCB, otherwise compare the schematic
+      pcb: false
+      only_different: true
+    layers: all
+  - name: 'diff_pcb'
+    comment: 'Generates a PDF with the differences PCB versions.'
+    type: 'diff'
+    dir: 'diffs/pdf'
+    options:
+      new: 'HEAD'
+      new_type: 'git'
+      old: 'HEAD~'
+      old_type: 'git'
+      output: '%f-%i%I%v.%x'
+      pcb: true
+      only_different: true
+    layers: all
+
+  # Excellon drill format:
+  # You can create a map file for documentation purposes.
+  # This output is what you get from the 'File/Fabrication output/Drill Files' menu in pcbnew.
+  - name: 'drill_excellon'
+    comment: 'Output drill file in Excellon format.'
+    type: 'excellon'
+    dir: 'fabrication/gerber_and_drill'
+    options:
+      map:
+        # [string='%f-%i%I%v.%x'] Name for the map file, KiCad defaults if empty (%i='PTH_drill_map'). Affected by global options
+        output: '%f-%i%I%v.%x'
+        # [string='pdf'] [hpgl,ps,gerber,dxf,svg,pdf] Format for a graphical drill map
+        type: 'pdf'
+      # [string='%f-%i%I%v.%x'] name for the drill file, KiCad defaults if empty (%i='PTH_drill'). Affected by global options
+      output: '%f-%i%I%v.%x'
+      table:
+        # [list(dict)|list(string)] List of columns to display.
+        # Each entry can be a dictionary with `field`, `name` or just a string (field name)
+        columns: ['Count', 'Hole Size', 'Plated', 'Hole Shape', 'Drill Layer Pair', 'Hole Type']
+        # [boolean=true] By default KiCad groups slots and rounded holes if they can be cut from the same tool (same diameter)
+        group_slots_and_round_holes: true
+        # [string='%f-%i%I%v.%x'] Name of the drill table. Not generated unless a name is specified.
+        # (%i='drill_table' %x='csv'). Affected by global options
+        output: '%f-%i%I%v.%x'
+
+  # Gerber format:
+  # This output is what you get from the File/Plot menu in pcbnew.
+  # Important: If you use custom fonts and/or colors please consult the `resources_dir` global variable.
+  - name: 'gerber'
+    comment: 'Export Gerbers'
+    type: 'gerber'
+    dir: 'fabrication/gerber_and_drill'
+    options:
+      # [boolean=true] Do not include the PCB edge layer
+      exclude_edge_layer: true
+      # [string='%f-%i%I%v.%x'] Output file name, the default KiCad name if empty.
+      # Important: KiCad will always create the file using its own name and then we can rename it.
+      # For this reason you must avoid generating two variants at the same directory when one of
+      # them uses the default KiCad name. Affected by global options
+      output: '%f-%i%I%v.%x'
+    layers: all
+
+  # IBoM (Interactive HTML BoM):
+  # For more information: https://github.com/INTI-CMNB/InteractiveHtmlBom
+  # This output is what you get from the InteractiveHtmlBom plug-in (pcbnew).
+  - name: 'ibom'
+    comment: 'Output interactive HTML BoM'
+    type: 'ibom'
+    dir: 'assembly/bom'
+    options:
+      blacklist: 'NT*,MH*,FID*'
+      bom_view: 'left-right'
+      checkboxes: 'Placed'
+      layer_view: 'F'
+      show_fields: 'Value,Footprint,InvenTree'
+      group_fields: 'Value,Footprint'
+      dnp_field: 'kicad_dnp'
+      output: '%f-%i%I%v.%x'
+      sort_order: 'C,R,D,L,Q,Y,X,A,AN,U,F,SW,~,HS,CNN,J,P,NT,MH'
+
+  # KiCanvas:
+  # Note that this tool is in alpha stage, so be ready to face some issues.
+  # Also note that most browsers won't allow Java Script to read local files,
+  # needed to load the SCH/PCB. So you must use a web server or enable the
+  # access to local files. In the case of Google Chrome you can use the
+  # `--allow-file-access-from-files` command line option.
+  # For more information visit the [KiCanvas web](https://github.com/theacodes/kicanvas)
+  # 
+  - name: 'kicanvas'
+    comment: 'Generates an interactive web page to browse the schematic and/or PCB.'
+    type: 'kicanvas'
+    dir: 'interactive/kicanvas'
+    options:
+      # [boolean=true] Show the download button
+      download: false
+      # [boolean=true] Show the overlay asking to click
+      overlay: false
+      # [string|list(string)] [schematic,pcb,project] Source to display
+      source:
+      - schematic
+      - pcb
+      # [string='https://kicanvas.org/kicanvas/kicanvas.js'] URL for the KiCanvas script
+      url_script: 'https://kicanvas.org/kicanvas/kicanvas.js'
+
+        # TODO :: configure or remove
+  # KiRi:
+  # Must be applied to a git repository.
+  # Recursive git submodules aren't supported (submodules inside submodules).
+  # Note that most browsers won't allow Java Script to read local files,
+  # needed to load the SCH/PCB. So you must use a web server or enable the
+  # access to local files. In the case of Google Chrome you can use the
+  # `--allow-file-access-from-files` command line option.
+  # This output generates a simple Python web server called `kiri-server` that you can use.
+  # For more information visit the [KiRi web](https://github.com/leoheck/kiri)
+  - name: 'kiri_example'
+    comment: 'Generates an interactive web page to browse the schematic and/or PCB differences between git commits.'
+    type: 'kiri'
+    dir: 'diffs/kiri'
+    options:
+      # [string='#FFFFFF'] Color used for the background of the diff canvas
+      background_color: '#FFFFFF'
+      # [string='_builtin_classic'] Selects the color theme. Only applies to KiCad 6.
+      # To use the KiCad 6 default colors select `_builtin_default`.
+      # Usually user colors are stored as `user`, but you can give it another name
+      color_theme: '_builtin_classic'
+      # [string|list(string)='_null'] Name of the filter to mark components as not fitted.
+      # Is a short-cut to use for simple cases where a variant is an overkill.
+      # Can be used to fine-tune a variant for a particular output that needs extra filtering done before the
+      # variant
+      dnf_filter: '_null'
+      # [string|list(string)='_null'] Name of the filter to exclude components from processing.
+      # Is a short-cut to use for simple cases where a variant is an overkill.
+      # Can be used to fine-tune a variant for a particular output that needs extra filtering done before the
+      # variant
+      exclude_filter: '_null'
+      # [boolean=false] Avoid PCB and SCH images regeneration. Useful for incremental usage
+      keep_generated: false
+      # [number=0] Maximum number of commits to include. Use 0 for all available commits
+      max_commits: 0
+      # [string|list(string)='_null'] Name of the filter to transform fields before applying other filters.
+      # Is a short-cut to use for simple cases where a variant is an overkill.
+      # Can be used to fine-tune a variant for a particular output that needs extra filtering done before the
+      # variant
+      pre_transform: '_null'
+      # [string='HEAD'] Starting point for the commits, can be a branch, a hash, etc.
+      # Note that this can be a revision-range, consult the gitrevisions manual for more information
+      revision: 'HEAD'
+      # [string=''] Board variant to apply
+      variant: ''
+      # [string='global'] [global,fill,unfill,none] How to handle PCB zones. The default is *global* and means that we
+      # fill zones if the *check_zone_fills* preflight is enabled. The *fill* option always forces
+      # a refill, *unfill* forces a zone removal and *none* lets the zones unchanged.
+      # Be careful with the *keep_generated* option when changing this setting
+      zones: 'global'
+    layers: all
+
+  # # ODB++:
+  # # This can be used for fabrication purposes.
+  # # Only available for KiCad 9 and newer
+  # - name: 'odb_plus_plus'
+  #   comment: 'Exports the PCB in ODB++ format.'
+  #   type: 'odb'
+  #   dir: 'fabrication/odb_plus_plus'
+  #   options:
+  #     # [string='%f-%i%I%v.%x'] Filename for the output (%i=odb, %x=zip/tgz/none)
+  #     # The extension depends on the compression option.
+  #     # Note that for `none` we get a directory, not a file. Affected by global options
+  #     output: '%f-%i%I%v.%x'
+
+  # PCB Print:
+  # Supports PDF, SVG, PNG, EPS and PS formats.
+  # You can add images generated other outputs to your print, see :ref:`add_print_images`.
+  # Important: `colored_vias` and `colored_pads` usually involves a zones refill. To avoid side
+  # effects we reload the PCB, which might be slow. If refills are tolerable for your case and
+  # you want to make it faster just add a `check_zone_fills` preflight. This will skip the reload
+  # Important: If you use custom fonts and/or colors please consult the `resources_dir` global variable.
+  - name: 'pcb_print_pdf'
+    comment: 'Exports PCB layers in PDF format'
+    type: 'pcb_print'
+    dir: 'engineering/pcb'
+    options:
+      # [string='PDF'] [PDF,SVG,PNG,EPS,PS] Format for the output file/s.
+      # Note that for PS you need `ghostscript` which isn't part of the default docker images
+      format: 'PDF'
+      # [boolean=true] Tell KiCad to apply the scaling for each page as a separated entity.
+      # Disabling it the pages are coherent and can be superposed
+      individual_page_scaling: false
+      # [string='%f-%i%I%v.%x'] Filename for the output (%i=assembly, %x=pdf/ps)/(%i=assembly_page_NN, %x=svg/png/eps).
+      # Consult the `page_number_as_extension` and `page_id` options. Affected by global options
+      output: '%f-%i%I%v.%x'
+      pages: &pcb_print_pages
+        - layers:
+          - layer: F.Cu
+          - layer: F.Mask
+            color: '#14332440'
+          - layer: F.Paste
+          - layer: F.Silkscreen
+          - layer: Edge.Cuts
+          - layer: User.Drawings
+          - layer: User.Comments
+          sheet: Front combined
+        - layers:
+          - layer: B.Cu
+          - layer: B.Mask
+            color: '#14332440'
+          - layer: B.Paste
+          - layer: B.Silkscreen
+          - layer: Edge.Cuts
+          - layer: User.Drawings
+          - layer: User.Comments
+          mirror: false
+          sheet: Bottom combined
+        - layers:
+          - layer: F.Cu
+          - layer: Edge.Cuts
+          - layer: User.Drawings
+          - layer: User.Comments
+          sheet: Front copper
+        - layers:
+          - layer: B.Cu
+          - layer: Edge.Cuts
+          - layer: User.Drawings
+          - layer: User.Comments
+          mirror: false
+          sheet: Bottom copper
+        - layers:
+          - layer: F.Mask
+          - layer: Edge.Cuts
+          - layer: User.Drawings
+          - layer: User.Comments
+          sheet: Front soldermask
+        - layers:
+          - layer: B.Mask
+          - layer: Edge.Cuts
+          - layer: User.Drawings
+          - layer: User.Comments
+          sheet: Bottom soldermask
+        - layers:
+          - layer: F.Paste
+          - layer: Edge.Cuts
+          - layer: User.Drawings
+          - layer: User.Comments
+          sheet: Front paste
+        - layers:
+          - layer: B.Paste
+          - layer: Edge.Cuts
+          - layer: User.Drawings
+          - layer: User.Comments
+          sheet: Bottom paste
+        - layers:
+          - layer: F.Silkscreen
+          - layer: Edge.Cuts
+          - layer: User.Drawings
+          - layer: User.Comments
+          sheet: Front silkscreen
+        - layers:
+          - layer: B.Silkscreen
+          - layer: Edge.Cuts
+          - layer: User.Drawings
+          - layer: User.Comments
+          sheet: Bottom silkscreen
+        - layers:
+          - layer: F.Courtyard
+          - layer: Edge.Cuts
+          - layer: User.Drawings
+          - layer: User.Comments
+          sheet: Front courtyard area
+        - layers:
+          - layer: B.Courtyard
+          - layer: Edge.Cuts
+          - layer: User.Drawings
+          - layer: User.Comments
+          mirror: false
+          sheet: Bottom courtyard area
+        - layers:
+          - layer: F.Fab
+          - layer: Edge.Cuts
+          - layer: User.Drawings
+          - layer: User.Comments
+          sheet: Front fab
+        - layers:
+          - layer: B.Fab
+          - layer: Edge.Cuts
+          - layer: User.Drawings
+          - layer: User.Comments
+          mirror: false
+          sheet: Bottom fab
+        - layers:
+          - layer: User.1
+          - layer: Edge.Cuts
+          - layer: User.Drawings
+          - layer: User.Comments
+          sheet: User 1
+        - layers:
+          - layer: User.2
+          - layer: Edge.Cuts
+          - layer: User.Drawings
+          - layer: User.Comments
+          sheet: User 2
+        - repeat_for_layer: User.Drawings
+          repeat_layers: drill_pairs
+          layers:
+          - layer: User.Drawings
+            color: '#000000'
+          - layer: Edge.Cuts
+            color: '#000000'
+  - name: 'pcb_print_svg'
+    comment: 'Exports PCB layers in svg format'
+    type: 'pcb_print'
+    dir: 'engineering/pcb'
+    options:
+      format: 'SVG'
+      individual_page_scaling: false
+      output: '%f-%i%I%v.%x'
+      pages: *pcb_print_pages
+
+  # PcbDraw - Beautiful 2D PCB render:
+  # Uses configurable colors.
+  # Can also render the components if the 2D models are available.
+  # Note that this output is fast for simple PCBs, but becomes useless for huge ones.
+  # You can easily create very complex PCBs using the `panelize` output.
+  # In this case you can use other outputs, like `render_3d`, which are slow for small
+  # PCBs but can handle big ones
+  - name: 'pcbdraw_bottom_svg'
+    comment: 'Exports the PCB as a 2D model (SVG, PNG or JPG).'
+    type: 'pcbdraw'
+    dir: 'renders/pcbdraw'
+    options:
+      # [boolean=false] Render the bottom side of the board (default is top side)
+      bottom: true
+      # [string='svg'] [svg,png,jpg,bmp] Output format. Only used if no `output` is specified
+      format: 'svg'
+      # [string='%f-%i%I%v.%x'] Name for the generated file. Affected by global options
+      output: '%f-%i%I%v.%x'
+  - name: 'pcbdraw_bottom_png'
+    comment: 'Exports the PCB as a 2D model (SVG, PNG or JPG).'
+    type: 'pcbdraw'
+    dir: 'renders/pcbdraw'
+    options:
+      bottom: true
+      format: 'png'
+      output: '%f-%i%I%v.%x'
+  - name: 'pcbdraw_top_svg'
+    comment: 'Exports the PCB as a 2D model (SVG, PNG or JPG).'
+    type: 'pcbdraw'
+    dir: 'renders/pcbdraw'
+    options:
+      bottom: false
+      format: 'svg'
+      output: '%f-%i%I%v.%x'
+  - name: 'pcbdraw_top_png'
+    comment: 'Exports the PCB as a 2D model (SVG, PNG or JPG).'
+    type: 'pcbdraw'
+    dir: 'renders/pcbdraw'
+    options:
+      bottom: false
+      format: 'png'
+      output: '%f-%i%I%v.%x'
+
+  # PDF Schematic Print (Portable Document Format):
+  # This is the main format to document your schematic.
+  # This output is what you get from the 'File/Plot' menu in eeschema.
+  # Supports the image replacement using the prefix indicated by the `sch_image_prefix` global variable
+  # Important: If you use custom fonts and/or colors please consult the `resources_dir` global variable.
+  - name: 'schematic_pdf'
+    comment: 'Exports the schematic to the most common exchange format. Suitable for printing.'
+    type: 'pdf_sch_print'
+    dir: 'engineering/schematic'
+    options:
+      # [string='%f-%i%I%v.%x'] Filename for the output PDF (%i=schematic, %x=pdf). Affected by global options
+      output: '%f-%i%I%v.%x'
+
+  # Pick & place:
+  # This output is what you get from the 'File/Fabrication output/Footprint position (.pos) file' menu in pcbnew.
+  # Note that if you need a more customized output you can use the *bom* output, which can include positions.
+  - name: 'position_txt'
+    comment: 'Output the PnP position file in ASCII txt format'
+    type: 'position'
+    dir: 'assembly/position'
+    options:
+      # [list(dict)|list(string)] Which columns are included in the output
+      columns: ['Ref', 'Val', 'Package', 'PosX', 'PosY', 'Rot', 'Side']
+      # [string='ASCII'] [ASCII,CSV,GBR] Format for the position file.
+      # Note that the gerber format (GBR) needs KiCad 7+ and doesn't support most of the options.
+      # Only the options that explicitly say the format is supported
+      format: 'ASCII'
+      # [string='%f-%i%I%v.%x'] Output file name (%i='top_pos'|'bottom_pos'|'both_pos', %x='pos'|'csv'|'gbr').
+      # Important: when using separate files you must use `%i` to differentiate them. Affected by global options
+      output: '%f-%i%I%v.%x'
+  - name: 'position_csv'
+    comment: 'Output the PnP position file in csv format'
+    type: 'position'
+    dir: 'assembly/position'
+    options:
+      columns: ['Ref', 'Val', 'Package', 'PosX', 'PosY', 'Rot', 'Side']
+      format: 'CSV'
+      output: '%f-%i%I%v.%x'
+
+  # STEP (ISO 10303-21 Clear Text Encoding of the Exchange Structure):
+  # This is the most common 3D format for exchange purposes.
+  # For KiCad 9 use the `export_3d` output.
+  # This output is what you get from the 'File/Export/STEP' menu in pcbnew.
+  # - name: 'render_step_depr'
+  #   comment: 'Exports the PCB as a 3D model.'
+  #   type: 'step'
+  #   dir: 'renders/step'
+  #   options:
+  #     # [string='%f-%i%I%v.%x'] Name for the generated STEP file (%i='3D' %x='step'). Affected by global options
+  #     output: '%f-%i%I%v.%x'
+
+  # Files copier:
+  # Useful when an external tool is used to compress the output directory.
+  # Note that you can use the `compress` output to create archives
+  - name: 'copy_source_files'
+    comment: 'Used to copy files to the output directory.'
+    type: 'copy_files'
+    dir: 'engineering/source'
+    options:
+      # [list(dict)=[]] Which files will be included
+      files:
+        # [string=''] Destination directory inside the output dir, empty means the same of the file
+        # relative to the source directory.
+        # Note that when you specify a name here files are copied to this destination
+        # without creating subdirs. The `project` mode is an exception.
+        # For the `3d_models` type you can use DIR+ to create subdirs under DIR
+        - dest: ''
+          # [string='files'] [files,out_files,output,3d_models,project] From where do we get the files to be copied.
+          # - `files`: files relative to the current working directory.
+          # - `out_files`: files relative to output dir specified with `-d` command line option.
+          # - `output`: files generated by the output specified by `source`.
+          # - `3d_models`: 3D models used in the project.
+          # - `project`: schematic, PCB, footprints, symbols, 3D models and project files (KiCad 6+)
+          source_type: 'project'
+        # [string=''] Destination directory inside the output dir, empty means the same of the file
+        # relative to the source directory.
+        # Note that when you specify a name here files are copied to this destination
+        # without creating subdirs. The `project` mode is an exception.
+        # For the `3d_models` type you can use DIR+ to create subdirs under DIR
+
+  # Archiver (files compressor):
+  # This is used to generate groups of files in compressed file format.
+  - name: 'compress_release'
+    comment: 'Generates a compressed file of all external release files bundled.'
+    type: 'compress'
+    dir: '.'
+    options:
+      # [list(dict)=[]] Which files will be included
+      files:
+        # [string=''] Destination directory inside the archive, empty means the same of the file
+        - dest: 'gerber_and_drill'
+          # [string='*'] File names to add, wildcards allowed. Use ** for recursive match.
+          # By default this pattern is applied to the output dir specified with `-d` command line option.
+          # See the `from_cwd` and `from_output_dir` options
+          source: 'fabrication/gerber_and_drill/*'
+        - dest: 'bom'
+          source: 'assembly/bom/*'
+        - dest: 'position'
+          source: 'assembly/position/*'
+      # [string='ZIP'] [ZIP,TAR,RAR] Output file format
+      format: 'ZIP'
+      # [string='%f-%i%I%v.%x'] Name for the generated archive (%i=name of the output %x=according to format). Affected by global options
+      output: '%f-%i%I%v.%x'
+

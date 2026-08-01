@@ -1,0 +1,37 @@
+name: Generate and release PCB files
+
+on:
+  push:
+    branches:
+      - master
+
+jobs:
+  generate-and-release:
+    name: Generate and release all files
+    runs-on: ubuntu-latest
+    container: ghcr.io/inti-cmnb/kicad9_auto_full:latest
+
+    steps:
+    - name: Checkout head current repo
+      uses: actions/checkout@v5
+      with:
+        # Get previous commit as well so diff outputs can use HEAD~
+        fetch-depth: 2
+
+    - name: Checkout kicad libs private repo
+      uses: actions/checkout@v5
+      with:
+        repository: second-string/sss-kicad-libs
+        token: ${{ secrets.SSS_KICAD_LIBS_READ_ACCESS_PAT }}
+        path: sss-kicad-libs
+
+    - name: Generate files
+      env:
+        SSS_CUSTOM_LIBS: ${{ github.workspace  }}/sss-kicad-libs/
+      run: kibot --schematic xlr5-passthrough-breakout-hw.kicad_sch --board-file xlr5-passthrough-breakout-hw.kicad_pcb -c xlr5-passthrough-breakout-hw_RELEASE.kibot.yaml
+
+    - name: Release files
+      uses: actions/upload-artifact@v4
+      with:
+        name: release
+        path: release
